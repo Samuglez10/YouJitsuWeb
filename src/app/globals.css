@@ -1,26 +1,42 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* Rojo de la marca (el de la punta del logo) */
+  --color-brand: #b3191f;
+  --color-brand-soft: #b3191f1f;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #f4f4f5;
+  color: #171717;
+}
+
+/* Campo con ícono, igual que los de LoginView en Swift */
+@utility field {
+  @apply flex items-center gap-3 rounded-2xl bg-zinc-500/10 px-4 py-3.5 text-[15px];
+  & input,
+  & textarea,
+  & select {
+    @apply w-full bg-transparent outline-none placeholder:text-zinc-500;
+  }
+  &:focus-within {
+    @apply ring-2 ring-brand/40;
+  }
+}
+
+@utility btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@utility btn-ghost {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-brand transition hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@utility card {
+  @apply rounded-2xl bg-white shadow-sm ring-1 ring-black/5;
+}
+
+@utility section-title {
+  @apply px-1 pb-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase;
 }
