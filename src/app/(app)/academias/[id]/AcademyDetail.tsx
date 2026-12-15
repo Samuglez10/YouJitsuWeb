@@ -154,7 +154,7 @@ export function AcademyDetail() {
         )}
       </section>
 
-      <AcademyCalendar academyId={academy.id} isAdmin={isAdmin} staff={members} />
+      <AcademyCalendar academyId={academy.id} isAdmin={isAdmin} isStaff={myRole !== null} staff={members} />
 
       <section>
         <h2 className="section-title">Staff</h2>

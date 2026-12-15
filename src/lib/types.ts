@@ -82,3 +82,20 @@ export interface ClassInput {
   coach_id: UUID | null;
   notes: string | null;
 }
+
+/** Un alumno inscrito a una clase. checked_in_at se llena cuando el coach escanea su QR. */
+export interface ClassEnrollment {
+  id: UUID;
+  class_id: UUID;
+  user_id: UUID;
+  created_at: string | null;
+  checked_in_at: string | null;
+  profile?: UserProfile | null; // solo viene en la lista de asistencia
+}
+
+/** Lo que responde check_in_enrollment */
+export interface CheckInResult {
+  already: boolean;
+  full_name: string | null;
+  checked_in_at: string;
+}
