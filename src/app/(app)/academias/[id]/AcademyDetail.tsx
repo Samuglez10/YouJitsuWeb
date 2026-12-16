@@ -1,13 +1,16 @@
 "use client";
 
-import { ChevronLeft, MapPin, X } from "lucide-react";
+import { ChevronLeft, MapPin, Plus, SquarePen, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { MiniBelt } from "@/components/Belt";
+import { CreatePostModal } from "@/components/CreatePostModal";
+import { PostCard } from "@/components/PostCard";
 import {
   AcademyLogo,
   Avatar,
+  EmptyState,
   ErrorBanner,
   errorText,
   ImagePicker,
@@ -16,10 +19,11 @@ import {
 } from "@/components/ui";
 import { toBelt } from "@/lib/belts";
 import * as academies from "@/lib/services/academies";
+import { deletePost, fetchAcademyPosts } from "@/lib/services/posts";
 import { toJpeg } from "@/lib/services/storage";
 import { currentUserId } from "@/lib/supabase/client";
 import { useLoad } from "@/lib/useLoad";
-import type { Academy, AcademyMember, UserProfile } from "@/lib/types";
+import type { Academy, AcademyMember, Post, UserProfile } from "@/lib/types";
 import { AcademyCalendar } from "./AcademyCalendar";
 
 export function AcademyDetail() {
@@ -27,6 +31,10 @@ export function AcademyDetail() {
   const [academy, setAcademy] = useState<Academy | null>(null);
   const [members, setMembers] = useState<AcademyMember[]>([]);
   const [followers, setFollowers] = useState<UserProfile[]>([]);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [showNewPost, setShowNewPost] = useState(false);
+  const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
+  const [editingPost, setEditingPost] = useState<Post | null>(null);
   const [myId, setMyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -44,15 +52,17 @@ export function AcademyDetail() {
 
   const load = useCallback(async () => {
     try {
-      const [a, m, f, uid] = await Promise.all([
+      const [a, m, f, p, uid] = await Promise.all([
         academies.fetchAcademy(id),
         academies.members(id),
         academies.followers(id),
+        fetchAcademyPosts(id),
         currentUserId(),
       ]);
       setAcademy(a);
       setMembers(m);
       setFollowers(f);
+      setPosts(p);
       setMyId(uid);
     } catch (e) {
       setError(errorText(e));
@@ -72,6 +82,19 @@ export function AcademyDetail() {
       setError(errorText(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function removePost(post: Post) {
+    if (!confirm("¿Eliminar este post de la academia? No se puede deshacer.")) return;
+    setDeletingPostId(post.id);
+    try {
+      await deletePost(post);
+      setPosts(await fetchAcademyPosts(id));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setDeletingPostId(null);
     }
   }
 
@@ -154,6 +177,36 @@ export function AcademyDetail() {
         )}
       </section>
 
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-bold">Publicaciones</h2>
+          {isAdmin && (
+            <button className="btn-ghost" onClick={() => setShowNewPost(true)}>
+              <Plus className="size-4" /> Post
+            </button>
+          )}
+        </div>
+        {posts.length === 0 ? (
+          <div className="card">
+            <EmptyState icon={<SquarePen />} title="Sin publicaciones">
+              {isAdmin ? "Toca “Post” para compartir un aviso o información de tu academia." : "Esta academia aún no ha publicado nada."}
+            </EmptyState>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {posts.map((p) => (
+              <PostCard
+                key={p.id}
+                post={p}
+                onEdit={isAdmin ? () => setEditingPost(p) : undefined}
+                onDelete={isAdmin ? () => removePost(p) : undefined}
+                deleting={deletingPostId === p.id}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
       <AcademyCalendar academyId={academy.id} isAdmin={isAdmin} isStaff={myRole !== null} staff={members} />
 
       <section>
@@ -195,6 +248,29 @@ export function AcademyDetail() {
           </ul>
           <p className="px-1 pt-2 text-xs text-zinc-500">Solo los seguidores pueden ser coaches.</p>
         </section>
+      )}
+
+      {editingPost && (
+        <CreatePostModal
+          post={editingPost}
+          academyId={academy.id}
+          onClose={() => setEditingPost(null)}
+          onPublished={async () => {
+            setEditingPost(null);
+            setPosts(await fetchAcademyPosts(id));
+          }}
+        />
+      )}
+
+      {showNewPost && (
+        <CreatePostModal
+          academyId={academy.id}
+          onClose={() => setShowNewPost(false)}
+          onPublished={async () => {
+            setShowNewPost(false);
+            setPosts(await fetchAcademyPosts(id));
+          }}
+        />
       )}
     </div>
   );

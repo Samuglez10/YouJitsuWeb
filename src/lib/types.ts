@@ -31,6 +31,8 @@ export interface Post {
   date: string;
   type: string;
   media_url: string | null;
+  /** Si trae un id, el post es de esa academia; si es null, es un post personal */
+  academy_id: UUID | null;
   created_at: string | null;
 }
 

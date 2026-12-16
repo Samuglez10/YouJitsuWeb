@@ -4,16 +4,16 @@ import { Pencil, Plus, SquarePen, Swords } from "lucide-react";
 import { useCallback, useState } from "react";
 import { BeltView } from "@/components/Belt";
 import { PageHeader } from "@/components/PageHeader";
+import { CreatePostModal } from "@/components/CreatePostModal";
 import { PostCard } from "@/components/PostCard";
 import { Avatar, Chip, EmptyState, ErrorBanner, errorText, Spinner } from "@/components/ui";
 import { toBelt } from "@/lib/belts";
 import { signOut } from "@/lib/services/auth";
-import { fetchPosts } from "@/lib/services/posts";
+import { deletePost, fetchPosts } from "@/lib/services/posts";
 import { fetchProfile } from "@/lib/services/profile";
 import { currentUserId } from "@/lib/supabase/client";
 import { useLoad } from "@/lib/useLoad";
 import type { Post, UserProfile } from "@/lib/types";
-import { CreatePostModal } from "./CreatePostModal";
 import { EditProfileModal } from "./EditProfileModal";
 
 export default function ProfilePage() {
@@ -23,6 +23,8 @@ export default function ProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [showEdit, setShowEdit] = useState(false);
   const [showNewPost, setShowNewPost] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editingPost, setEditingPost] = useState<Post | null>(null);
 
   const loadPosts = useCallback(async () => {
     const uid = await currentUserId();
@@ -50,6 +52,19 @@ export default function ProfilePage() {
   }, [loadPosts]);
 
   useLoad(load);
+
+  async function removePost(post: Post) {
+    if (!confirm("¿Eliminar este post? No se puede deshacer.")) return;
+    setDeletingId(post.id);
+    try {
+      await deletePost(post);
+      await loadPosts();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   return (
     <>
@@ -108,7 +123,13 @@ export default function ProfilePage() {
             ) : (
               <div className="flex flex-col gap-3">
                 {posts.map((p) => (
-                  <PostCard key={p.id} post={p} />
+                  <PostCard
+                    key={p.id}
+                    post={p}
+                    onEdit={() => setEditingPost(p)}
+                    onDelete={() => removePost(p)}
+                    deleting={deletingId === p.id}
+                  />
                 ))}
               </div>
             )}
@@ -142,6 +163,16 @@ export default function ProfilePage() {
           onClose={() => setShowNewPost(false)}
           onPublished={() => {
             setShowNewPost(false);
+            loadPosts();
+          }}
+        />
+      )}
+      {editingPost && (
+        <CreatePostModal
+          post={editingPost}
+          onClose={() => setEditingPost(null)}
+          onPublished={() => {
+            setEditingPost(null);
             loadPosts();
           }}
         />

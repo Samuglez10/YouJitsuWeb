@@ -4,18 +4,32 @@
 import { ImagePlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ErrorBanner, errorText, Modal, Spinner } from "@/components/ui";
-import { todayInput, dayInputToISO } from "@/lib/dates";
+import { dayInputToISO, toDayInput, todayInput } from "@/lib/dates";
 import { POST_TYPES, type PostType } from "@/lib/postTypes";
-import { createPost } from "@/lib/services/posts";
+import { createPost, updatePost } from "@/lib/services/posts";
 import { toJpeg } from "@/lib/services/storage";
+import type { Post } from "@/lib/types";
 
-export function CreatePostModal({ onClose, onPublished }: { onClose: () => void; onPublished: () => void }) {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [date, setDate] = useState(todayInput());
-  const [type, setType] = useState<PostType>("training");
-  const [image, setImage] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+export function CreatePostModal({
+  academyId,
+  post,
+  onClose,
+  onPublished,
+}: {
+  /** Si lo mandas, el post es de esa academia en vez de personal */
+  academyId?: string;
+  /** Si lo mandas, en vez de crear se edita este post */
+  post?: Post;
+  onClose: () => void;
+  onPublished: () => void;
+}) {
+  const [title, setTitle] = useState(post?.title ?? "");
+  const [description, setDescription] = useState(post?.description ?? "");
+  const [date, setDate] = useState(post ? toDayInput(new Date(post.date)) : todayInput());
+  const [type, setType] = useState<PostType>((post?.type as PostType | undefined) ?? "training");
+  const [image, setImage] = useState<File | null>(null); // foto nueva elegida
+  const [preview, setPreview] = useState<string | null>(post?.media_url ?? null);
+  const [imageChanged, setImageChanged] = useState(false); // ¿quitó o cambió la foto?
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,13 +43,25 @@ export function CreatePostModal({ onClose, onPublished }: { onClose: () => void;
     setPublishing(true);
     setError(null);
     try {
-      await createPost({
-        title: title.trim(),
-        description: description.trim(),
-        date: dayInputToISO(date),
-        type,
-        image: image ? await toJpeg(image) : null,
-      });
+      if (post) {
+        await updatePost(post, {
+          title: title.trim(),
+          description: description.trim(),
+          date: dayInputToISO(date),
+          type,
+          // undefined = dejar la foto igual, null = quitarla, Blob = reemplazarla
+          image: !imageChanged ? undefined : image ? await toJpeg(image) : null,
+        });
+      } else {
+        await createPost({
+          title: title.trim(),
+          description: description.trim(),
+          date: dayInputToISO(date),
+          type,
+          image: image ? await toJpeg(image) : null,
+          academyId,
+        });
+      }
       onPublished();
     } catch (err) {
       setError(errorText(err));
@@ -47,10 +73,10 @@ export function CreatePostModal({ onClose, onPublished }: { onClose: () => void;
     <Modal
       open
       onClose={onClose}
-      title="Nuevo post"
+      title={post ? "Editar post" : academyId ? "Post de la academia" : "Nuevo post"}
       actions={
         <button type="submit" form="new-post" className="btn-primary" disabled={!canPublish}>
-          {publishing ? <Spinner className="size-4" /> : "Publicar"}
+          {publishing ? <Spinner className="size-4" /> : post ? "Guardar" : "Publicar"}
         </button>
       }
     >
@@ -110,6 +136,7 @@ export function CreatePostModal({ onClose, onPublished }: { onClose: () => void;
                 onClick={() => {
                   setImage(null);
                   setPreview(null);
+                  setImageChanged(true);
                 }}
               >
                 Quitar foto
@@ -127,6 +154,7 @@ export function CreatePostModal({ onClose, onPublished }: { onClose: () => void;
                   if (!f) return;
                   setImage(f);
                   setPreview(URL.createObjectURL(f));
+                  setImageChanged(true);
                 }}
               />
             </label>

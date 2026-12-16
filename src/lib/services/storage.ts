@@ -35,3 +35,11 @@ export async function uploadJpeg(
   // ?v= evita que el navegador muestre la foto vieja guardada en caché
   return bustCache ? `${url}?v=${Date.now()}` : url;
 }
+
+/** URL pública de Storage → ruta dentro del bucket (o null si no es de ese bucket) */
+export function storagePathFromUrl(url: string, bucket: string): string | null {
+  const marker = `/object/public/${bucket}/`;
+  const i = url.indexOf(marker);
+  if (i === -1) return null;
+  return decodeURIComponent(url.slice(i + marker.length).split("?")[0]);
+}
